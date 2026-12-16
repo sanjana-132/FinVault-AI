@@ -159,7 +159,75 @@ def save_receipt(
 
     receipt_id = cursor.lastrowid
 
-    for item in items:
+    import re
+
+    ignored_items = {
+        "cash", "change", "chng", "tender", "subtotal",
+        "sub total", "tax", "sales tax", "gst", "vat",
+        "total", "totl", "tatl", "net", "amount due",
+        "balance due", "total due", "payable", "paid",
+        "payment", "credit card", "debit card",
+        "customer copy", "receipt", "server", "cashier",
+        "table", "thank you", "discount", "disbeth", "savings",
+        "tip", "gratuity", "service charge", "void", "refund"
+    }
+
+    for item in items or []:
+
+        if isinstance(item, str):
+            item_name = item.strip()
+            item_amount = None
+
+        elif isinstance(item, dict):
+            item_name = (
+                item.get("name")
+                or item.get("product")
+                or item.get("item")
+            )
+
+            item_amount = (
+                item.get("amount")
+                if item.get("amount") is not None
+                else item.get("price")
+            )
+
+        else:
+            continue
+
+        if not isinstance(item_name, str):
+            continue
+
+        item_name = item_name.strip()
+
+        if not item_name:
+            continue
+
+        normalised = re.sub(
+            r"[^a-z0-9]+", " ", item_name.lower()
+        ).strip()
+
+        if normalised in ignored_items:
+            continue
+
+        if normalised.startswith("thank you"):
+            continue
+
+        if re.fullmatch(
+            r"[A-Z]{1,3}\d{1,4}",
+            item_name.replace(" ", "").upper()
+        ):
+            continue
+
+        if item_amount is not None:
+            try:
+                item_amount = float(
+                    str(item_amount).replace(",", "").replace("$", "").strip()
+                )
+            except (TypeError, ValueError):
+                item_amount = None
+
+            if item_amount is not None and item_amount < 0:
+                continue
 
         cursor.execute("""
             INSERT INTO receipt_items (
@@ -170,8 +238,8 @@ def save_receipt(
             VALUES (?, ?, ?)
         """, (
             receipt_id,
-            item.get("name"),
-            item.get("amount")
+            item_name,
+            item_amount
         ))
 
     conn.commit()

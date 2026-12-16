@@ -36,3 +36,4 @@ trainer_state.json
 # Logs
 *.log
 vision_ocr
+*_before_*.py

@@ -54,6 +54,96 @@ CATEGORIES = [
 ]
 
 
+def categorize_receipt(ocr_text, merchant="", items=None,
+                        suggested_category="Other"):
+    """Fast rule-based receipt categorization with an AI fallback."""
+
+    item_names = []
+
+    for item in items or []:
+        if isinstance(item, str):
+            item_names.append(item)
+        elif isinstance(item, dict):
+            name = (
+                item.get("name")
+                or item.get("product")
+                or item.get("item")
+                or ""
+            )
+            if name:
+                item_names.append(str(name))
+
+    item_text = " ".join(item_names).lower()
+    merchant_text = str(merchant or "").lower()
+    full_text = f"{item_text} {merchant_text} {ocr_text}".lower()
+
+    rules = [
+        ("Healthcare", [
+            "pharmacy", "prescription", "medicine", "medication",
+            "hospital", "clinic", "dentist", "dental", "medical",
+            "doctor", "drugstore"
+        ]),
+        ("Transportation", [
+            "uber", "lyft", "taxi", "metro", "fuel station",
+            "petrol", "diesel", "parking", "toll road",
+            "airline", "train ticket", "bus ticket"
+        ]),
+        ("Subscriptions & Bills", [
+            "netflix", "spotify", "electricity bill",
+            "internet bill", "phone bill", "mobile recharge",
+            "subscription", "broadband"
+        ]),
+        ("Investment & Savings", [
+            "mutual fund", "fixed deposit", "recurring deposit",
+            "stock investment", "sip investment"
+        ]),
+        ("Shopping & Personal Care", [
+            "clothing", "apparel", "footwear", "shoes",
+            "cosmetics", "makeup", "salon", "haircut",
+            "grooming", "beauty products"
+        ]),
+        ("Household", [
+            "hardware store", "home improvement", "furniture",
+            "appliance", "cleaning supplies", "kitchenware",
+            "paint supplies", "plumbing"
+        ]),
+        ("Family & Gifts", [
+            "gift shop", "gift item", "birthday gift",
+            "flowers", "florist"
+        ]),
+        ("Entertainment & Leisure", [
+            "cinema", "movie ticket", "theatre", "concert",
+            "bowling", "amusement park", "museum"
+        ]),
+    ]
+
+    for category, keywords in rules:
+        if any(word in full_text for word in keywords):
+            return category
+
+    food_keywords = [
+        "restaurant", "cafe", "café", "diner", "grill",
+        "burger", "pizza", "sushi", "bistro", "bakery",
+        "food truck", "eatery", "takeout", "chicken",
+        "steak", "shrimp", "prawn", "salmon", "fish",
+        "wings", "fries", "rice", "pasta", "noodles",
+        "sandwich", "croissant", "coffee", "cappuccino",
+        "cappucino", "soda", "coke", "sprite", "empanada",
+        "lobster", "cheese", "cornbread", "tostones",
+        "mac n cheese", "mac&chz", "food order"
+    ]
+
+    if any(word in full_text for word in food_keywords):
+        return "Food & Dining"
+
+    valid_categories = set(CATEGORIES)
+
+    if suggested_category in valid_categories:
+        return suggested_category
+
+    return "Other"
+
+
 # ============================================================
 # HACKATHON FEATURES: SETTINGS, RISK RULES AND INSIGHTS
 # ============================================================
@@ -313,6 +403,9 @@ def analyze_receipt(image_bytes):
         # 2. APPLE VISION OCR
         # ----------------------------------------------------
 
+        import time
+        ocr_start = time.perf_counter()
+
         ocr_result = subprocess.run(
             [
                 vision_ocr_path,
@@ -322,6 +415,7 @@ def analyze_receipt(image_bytes):
             text=True,
             timeout=60
         )
+        print(f"OCR time: {time.perf_counter() - ocr_start:.2f}s")
 
 
         if ocr_result.returncode != 0:
@@ -392,185 +486,60 @@ def analyze_receipt(image_bytes):
 
 
         prompt = f"""
-You are FinVault's receipt understanding engine.
-
-You are given the original receipt image and OCR text extracted
-from that same receipt.
-
-Your job is to extract the actual financial transaction.
-
-============================================================
-MOST IMPORTANT: PAYABLE TOTAL
-============================================================
-
-A receipt may contain many numbers, including:
-
-- item prices
-- quantities
-- subtotal
-- tax
-- GST
-- discounts
-- savings
-- total savings
-- amount saved
-- card amount
-- cash received
-- change
-- payment/reference numbers
-- final payable amount
-
-You MUST identify the amount the customer actually had to PAY.
-
-DO NOT use:
-
-- TOTAL SAVING
-- TOTAL SAVINGS
-- SAVINGS
-- DISCOUNT
-- YOU SAVED
-- AMOUNT SAVED
-- SUBTOTAL
-- TAX
-- GST
-- individual item prices
-- cash received
-- change returned
-- card/reference numbers
-
-The payable total can have different labels depending on the
-receipt, such as:
-
-- TOTAL
-- GRAND TOTAL
-- NET TOTAL
-- NET PAYABLE
-- AMOUNT DUE
-- AMOUNT PAYABLE
-- BALANCE DUE
-- BILL TOTAL
-- FINAL TOTAL
-- NET AMOUNT
-
-IMPORTANT:
-
-Do not rely only on the word "TOTAL".
-
-Use the surrounding receipt context and the original image to
-determine which amount is actually payable.
-
-If the receipt clearly shows:
-
-SUBTOTAL = 1000
-TAX = 180
-TOTAL = 1180
-TOTAL SAVING = 50
-
-then the payable amount is 1180, not 50.
-
-If the payable amount cannot be identified confidently,
-set amount_confidence to "Low".
-
-============================================================
-CATEGORY
-============================================================
+Extract receipt information from the OCR text.
 
 Allowed categories:
-
 {categories}
 
-Category rules:
+Rules:
+- Identify the actual merchant, not its address or phone.
+- Extract the printed date. Do not invent dates.
+- Identify the final payable amount, not subtotal, tax,
+  discount, savings, cash tender or change.
+- Prefer AMOUNT DUE, AMT DUE, GRAND TOTAL, NET PAYABLE
+  or FINAL TOTAL.
+- If the payable amount is unclear, set confidence to Low.
+- Categorize according to the purchased items.
+- Include actual purchased products only. Exclude tax,
+  fees, headings, modifiers and payment details.
+- Never invent missing information.
+- Use ISO currency codes such as USD or INR.
 
-Food & Dining:
-Restaurants, food delivery, groceries, meals, snacks,
-beverages, cafes and bakeries.
-
-Transportation:
-Taxi, cab, bus, metro, train, rideshare, fuel,
-parking and transportation expenses.
-
-Household:
-Home maintenance, hardware, cleaning supplies,
-kitchen items, furniture, appliances, home improvement
-and household goods.
-
-Healthcare:
-Medicine, pharmacy, doctor, dentist, hospital,
-medical tests and healthcare services.
-
-Shopping & Personal Care:
-Clothing, footwear, cosmetics, salon, grooming,
-personal-care products and retail purchases.
-
-Subscriptions & Bills:
-Streaming, telecom, internet, recurring digital services
-and recurring bills.
-
-Family & Gifts:
-Gifts, family-related spending and celebrations.
-
-Entertainment & Leisure:
-Cinema, amusement parks, games, recreation and hobbies.
-
-Investment & Savings:
-Mutual funds, SIPs, fixed deposits, recurring deposits,
-shares and savings products.
-
-Other:
-Use when the transaction does not clearly fit another category.
-
-Determine the category primarily from the purchased items and
-their purpose, not just from the merchant name.
-
-============================================================
-OCR TEXT
-============================================================
-
+OCR TEXT:
 {ocr_text}
 
-============================================================
-OUTPUT
-============================================================
-
-Return ONLY valid JSON.
-
-Use this exact structure:
-
+Return only valid JSON:
 {{
-    "merchant": "...",
-    "date": "...",
-    "total_amount": 0.00,
-    "currency": "...",
-    "total_label": "...",
-    "amount_confidence": "High",
-    "category": "...",
-    "items": [
-        {{
-            "name": "...",
-            "amount": 0.00
-        }}
-    ]
+  "merchant": "",
+  "date": "",
+  "total_amount": 0.00,
+  "currency": "",
+  "total_label": "",
+  "amount_confidence": "Low",
+  "category": "Other",
+  "items": []
 }}
+        """
 
-Rules:
-
-- total_amount must be the actual payable amount.
-- amount_confidence must be High, Medium, or Low.
-- Do not invent information.
-- If the payable amount is ambiguous, use Low confidence.
-"""
-
+        gemma_start = time.perf_counter()
 
         response = ollama.chat(
-            model="gemma3:4b-it-qat",
+            model="gemma3:1b",
             messages=[
                 {
                     "role": "user",
                     "content": prompt,
-                    "images": [image_bytes],
                 }
             ],
+            format="json",
+            options={
+                "temperature": 0,
+                "num_ctx": 2048,
+                "num_predict": 400,
+            },
+            keep_alive="60s",
         )
+        print(f"Gemma time: {time.perf_counter() - gemma_start:.2f}s")
 
 
         gemma_output = clean_json_response(
@@ -592,50 +561,143 @@ Rules:
 
 
         # ----------------------------------------------------
-        # 4. VALIDATE AMOUNT
         # ----------------------------------------------------
+        # 4. EXTRACT PAYABLE TOTAL FROM OCR
 
-        total_amount = gemma_data.get(
-            "total_amount"
+        import re
+
+        receipt_lines = [
+            line.strip()
+            for line in ocr_text.splitlines()
+            if line.strip()
+        ]
+
+        amount_pattern = re.compile(
+            r"(?<![A-Za-z0-9/])(?:[$₹€£]\s*)?"
+            r"(\d{1,3}(?:,\d{3})*|\d+)"
+            r"(?:\.(\d{1,2}))?(?!\d)"
         )
 
-
-        if total_amount is None:
-
-            raise ValueError(
-                "Gemma could not identify the payable TOTAL."
-            )
-
-
-        try:
-
-            total_amount = float(
-                total_amount
-            )
-
-        except (TypeError, ValueError):
-
-            raise ValueError(
-                "Gemma returned an invalid total amount."
-            )
-
-
-        amount_confidence = gemma_data.get(
-            "amount_confidence",
-            "Low"
+        excluded_line = re.compile(
+            r"\b(sub[\s-]?total|tax|gst|vat|discount|"
+            r"savings?|cash|tender|change|chng|tip|"
+            r"gratuity|service charge|void|refund|"
+            r"received|credit card|debit card)\b",
+            re.IGNORECASE
         )
 
+        strong_labels = re.compile(
+            r"\b(grand\s+total|total\s+due|amount\s+due|"
+            r"amt\s+due|net\s+payable|amount\s+payable|"
+            r"balance\s+due|final\s+total|net\s+total|"
+            r"bill\s+total|payable)\b",
+            re.IGNORECASE
+        )
 
-        if amount_confidence not in (
-            "High",
-            "Medium",
-            "Low"
-        ):
+        candidates = []
 
+        for index, line in enumerate(receipt_lines):
+
+            if excluded_line.search(line):
+                continue
+
+            strong = strong_labels.search(line)
+            plain = re.search(r"\btotal\b", line, re.IGNORECASE)
+            compact = re.sub(r"[^A-Z]", "", line.upper())
+
+            if strong:
+                priority = 0
+                label = strong.group(0)
+                confidence = "High"
+            elif plain:
+                priority = 1
+                label = plain.group(0)
+                confidence = "High"
+            elif compact in {"TOTL", "GRANDTOTL"}:
+                priority = 2
+                label = line
+                confidence = "Medium"
+            else:
+                continue
+
+            for offset in (0, 1, -1):
+
+                pos = index + offset
+
+                if not 0 <= pos < len(receipt_lines):
+                    continue
+
+                candidate_line = receipt_lines[pos]
+
+                if excluded_line.search(candidate_line):
+                    continue
+
+                matches = list(amount_pattern.finditer(candidate_line))
+
+                if offset == 0:
+                    matches = [
+                        m for m in matches
+                        if m.start() >= (
+                            strong.end() if strong
+                            else plain.end() if plain
+                            else 0
+                        )
+                    ]
+
+                for match in matches:
+
+                    whole = match.group(1).replace(",", "")
+                    decimal = match.group(2)
+
+                    value = float(
+                        whole + ("." + decimal if decimal else "")
+                    )
+
+                    if value > 0:
+                        candidates.append((
+                            priority,
+                            abs(offset),
+                            -index,
+                            value,
+                            label,
+                            confidence
+                        ))
+
+        if candidates:
+
+            candidates.sort(key=lambda item: item[:3])
+
+            (
+                priority,
+                distance,
+                _,
+                total_amount,
+                total_label,
+                amount_confidence
+            ) = candidates[0]
+
+            print(
+                f"OCR payable total: {total_amount:.2f} "
+                f"({total_label}, {amount_confidence})"
+            )
+
+        else:
+
+            try:
+                total_amount = float(gemma_data.get("total_amount"))
+            except (TypeError, ValueError):
+                total_amount = 0
+
+            if total_amount <= 0:
+                raise ValueError(
+                    "Could not identify a reliable payable total."
+                )
+
+            total_label = gemma_data.get("total_label")
             amount_confidence = "Low"
 
+            print("Using Gemma fallback: Low confidence.")
 
-        # ----------------------------------------------------
         # 5. FINAL RECEIPT OBJECT
         # ----------------------------------------------------
 
@@ -656,15 +718,15 @@ Rules:
                 "INR"
             ),
 
-            "total_label": gemma_data.get(
-                "total_label"
-            ),
+            "total_label": total_label,
 
             "amount_confidence": amount_confidence,
 
-            "category": gemma_data.get(
-                "category",
-                "Other"
+            "category": categorize_receipt(
+                ocr_text=ocr_text,
+                merchant=gemma_data.get("merchant", ""),
+                items=gemma_data.get("items", []),
+                suggested_category=gemma_data.get("category", "Other"),
             ),
 
             "items": gemma_data.get(
