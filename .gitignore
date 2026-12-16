@@ -1,0 +1,38 @@
+# Python environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+
+# Secrets and environment variables
+.env
+.env.*
+!.env.example
+
+# Personal database and settings
+finvault.db
+finvault_settings.json
+*.sqlite
+*.sqlite3
+
+# macOS files
+.DS_Store
+
+# Temporary and backup files
+*.backup
+*_backup.py
+vision_ocr_downloaded
+
+# Large model checkpoints
+scheduler*.pt
+rng_state*.pth
+training_args*.bin
+trainer_state.json
+
+# IDE files
+.vscode/
+.idea/
+
+# Logs
+*.log
+vision_ocr

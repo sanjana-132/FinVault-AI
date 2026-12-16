@@ -1,0 +1,52 @@
+{
+  "activation": "gelu",
+  "architectures": [
+    "DistilBertForSequenceClassification"
+  ],
+  "attention_dropout": 0.1,
+  "bos_token_id": null,
+  "dim": 768,
+  "dropout": 0.1,
+  "dtype": "float32",
+  "eos_token_id": null,
+  "hidden_dim": 3072,
+  "id2label": {
+    "0": "Entertainment & Leisure",
+    "1": "Family & Gifts",
+    "2": "Food & Dining",
+    "3": "Healthcare",
+    "4": "Household",
+    "5": "Investment & Savings",
+    "6": "Other",
+    "7": "Shopping & Personal Care",
+    "8": "Subscriptions & Bills",
+    "9": "Transportation"
+  },
+  "initializer_range": 0.02,
+  "label2id": {
+    "Entertainment & Leisure": 0,
+    "Family & Gifts": 1,
+    "Food & Dining": 2,
+    "Healthcare": 3,
+    "Household": 4,
+    "Investment & Savings": 5,
+    "Other": 6,
+    "Shopping & Personal Care": 7,
+    "Subscriptions & Bills": 8,
+    "Transportation": 9
+  },
+  "max_position_embeddings": 512,
+  "model_type": "distilbert",
+  "n_heads": 12,
+  "n_layers": 6,
+  "pad_token_id": 0,
+  "problem_type": "single_label_classification",
+  "qa_dropout": 0.1,
+  "seq_classif_dropout": 0.2,
+  "sinusoidal_pos_embds": false,
+  "tie_weights_": true,
+  "tie_word_embeddings": true,
+  "transformers_version": "5.18.0",
+  "use_cache": false,
+  "vocab_size": 30522
+}

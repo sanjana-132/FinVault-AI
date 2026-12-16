@@ -1,0 +1,9 @@
+Flask
+pandas
+numpy
+scikit-learn
+Pillow
+python-dotenv
+ollama
+transformers
+torch
