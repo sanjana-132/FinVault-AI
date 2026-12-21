@@ -6,7 +6,10 @@ import tempfile
 from datetime import datetime, timedelta
 from statistics import median
 
-import ollama
+try:
+    import ollama
+except ImportError:
+    ollama = None  # cloud deployment: receipt AI runs only locally
 
 from flask import (
     Flask,
@@ -34,6 +37,42 @@ from database import (
 
 app = Flask(__name__)
 init_db()
+
+
+def seed_demo_data_if_empty():
+    """Live demo only (FINVAULT_DEMO_SEED=1): sample transactions so
+    visitors see a working dashboard. Never runs locally by default."""
+    if os.environ.get("FINVAULT_DEMO_SEED") != "1":
+        return
+    try:
+        if get_transactions(limit=1):
+            return
+    except Exception:
+        return
+    samples = [
+        ("Swiggy", 349, "Food & Dining", 1),
+        ("Uber", 212, "Transportation", 1),
+        ("Netflix", 199, "Subscriptions & Bills", 2),
+        ("Apollo Pharmacy", 540, "Healthcare", 3),
+        ("BigBasket", 1240, "Household", 4),
+        ("Zomato", 425, "Food & Dining", 5),
+        ("Amazon", 1599, "Shopping & Personal Care", 6),
+        ("Metro Card Recharge", 300, "Transportation", 7),
+        ("BookMyShow", 500, "Entertainment & Leisure", 8),
+        ("SIP Mutual Fund", 5000, "Investment & Savings", 9),
+    ]
+    for merchant, amount, category, days_ago in samples:
+        created = (datetime.now() - timedelta(days=days_ago)).isoformat(sep=" ", timespec="seconds")
+        save_transaction(
+            merchant=merchant, amount=amount, transaction_type="Debit",
+            category=category, confidence="High",
+            method="TF-IDF + Linear SVM (Final Fallback)",
+            status="Confirmed", source="demo", raw_text=f"{merchant} {amount}",
+            created_at=created,
+        )
+
+
+seed_demo_data_if_empty()
 
 
 # ============================================================
@@ -148,7 +187,7 @@ def categorize_receipt(ocr_text, merchant="", items=None,
 # HACKATHON FEATURES: SETTINGS, RISK RULES AND INSIGHTS
 # ============================================================
 
-SETTINGS_PATH = os.path.join(os.path.dirname(__file__), "finvault_settings.json")
+SETTINGS_PATH = os.environ.get("FINVAULT_SETTINGS_PATH") or os.path.join(os.path.dirname(__file__), "finvault_settings.json")
 
 def load_app_settings():
     settings = {"monthly_budget": 0.0, "budget_currency": "INR"}
@@ -381,6 +420,13 @@ def analyze_receipt(image_bytes):
         os.path.dirname(__file__),
         "vision_ocr"
     )
+
+    if ollama is None or not os.path.exists(vision_ocr_path):
+        raise RuntimeError(
+            "Receipt scanning uses Apple Vision + local Gemma and runs in the "
+            "local version of FinVault. In this live demo, add the transaction "
+            "as text instead and the ML model will categorize it."
+        )
 
     temp_path = None
 
@@ -2923,7 +2969,7 @@ def home():
 if __name__ == "__main__":
 
     app.run(
-        host="127.0.0.1",
-        port=5000,
-        debug=True
+        host="0.0.0.0",
+        port=int(os.environ.get("PORT", "5000")),
+        debug=os.environ.get("FLASK_DEBUG") == "1"
     )

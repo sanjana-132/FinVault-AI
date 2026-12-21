@@ -1,7 +1,8 @@
+import os
 import sqlite3
 from datetime import datetime
 
-DB_NAME = "finvault.db"
+DB_NAME = os.environ.get("FINVAULT_DB_PATH", "finvault.db")
 
 
 def get_connection():
@@ -82,7 +83,8 @@ def save_transaction(
     status,
     raw_text,
     currency="INR",
-    source="transaction"
+    source="transaction",
+    created_at=None
 ):
     conn = get_connection()
 
@@ -114,7 +116,7 @@ def save_transaction(
         status,
         source,
         raw_text,
-        datetime.now().isoformat(timespec="seconds")
+        created_at or datetime.now().isoformat(timespec="seconds")
     ))
 
     conn.commit()
@@ -154,7 +156,7 @@ def save_receipt(
         total_amount,
         currency,
         category,
-        datetime.now().isoformat(timespec="seconds")
+        created_at or datetime.now().isoformat(timespec="seconds")
     ))
 
     receipt_id = cursor.lastrowid

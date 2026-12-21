@@ -3,13 +3,21 @@ import re
 import subprocess
 
 import pandas as pd
-import torch
 
 from scipy.sparse import hstack
 from sklearn.feature_extraction.text import TfidfVectorizer
 from sklearn.svm import LinearSVC
 from dotenv import load_dotenv
-from transformers import AutoTokenizer, AutoModelForSequenceClassification
+
+# Optional heavy dependencies: present in the full local setup,
+# absent in the lightweight cloud deployment (SVM fallback runs there).
+try:
+    import torch
+    from transformers import AutoTokenizer, AutoModelForSequenceClassification
+except ImportError:
+    torch = None
+    AutoTokenizer = None
+    AutoModelForSequenceClassification = None
 
 load_dotenv()
 
@@ -44,6 +52,10 @@ DISTILBERT_DEVICE = None
 
 
 def load_distilbert():
+
+    if torch is None or AutoTokenizer is None:
+        print("DistilBERT dependencies not installed; skipping (cloud mode).")
+        return
 
     global DISTILBERT_TOKENIZER
     global DISTILBERT_MODEL
@@ -389,6 +401,10 @@ Return ONLY the category name.
 
 def categorize_with_gemma(transaction_text):
 
+    import shutil
+    if os.environ.get("FINVAULT_DISABLE_OLLAMA") == "1" or shutil.which("ollama") is None:
+        raise RuntimeError("Ollama is not available in this deployment.")
+
     prompt = build_prompt(
         transaction_text
     )
@@ -446,7 +462,8 @@ def categorize_with_gemma(transaction_text):
 def categorize_with_distilbert(transaction_text):
 
     if (
-        DISTILBERT_MODEL is None
+        torch is None
+        or DISTILBERT_MODEL is None
         or DISTILBERT_TOKENIZER is None
     ):
 

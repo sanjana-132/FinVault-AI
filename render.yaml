@@ -1,0 +1,18 @@
+services:
+  - type: web
+    name: finvault-ai
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-cloud.txt
+    startCommand: gunicorn finvault_app:app --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 120
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.7"
+      - key: FINVAULT_DEMO_SEED
+        value: "1"
+      - key: FINVAULT_DISABLE_OLLAMA
+        value: "1"
+      - key: FINVAULT_DB_PATH
+        value: /tmp/finvault.db
+      - key: FINVAULT_SETTINGS_PATH
+        value: /tmp/finvault_settings.json
