@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="./assets/thumbnail.svg" alt="FinVault AI" width="100%" />
+</p>
+
 # FinVault AI 💰
 ### Smart Personal Finance & Digital Receipt Vault
 
