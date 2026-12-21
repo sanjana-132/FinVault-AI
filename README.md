@@ -7,6 +7,12 @@
 
 FinVault AI is an AI-powered personal finance management application that helps users track expenses, categorize transactions, manage digital receipts, and understand their spending patterns.
 
+## 🌐 Live Demo
+
+**Try it live: [finvault-ai-h564.onrender.com](https://finvault-ai-h564.onrender.com)**
+
+The live demo runs the TF-IDF + Linear SVM categorisation model with sample transactions (free tier — first load may take ~1 minute to wake up). Receipt scanning with Apple Vision OCR + local Gemma runs in the local version.
+
 ## 🚀 Features
 
 - **AI-Powered Expense Categorization:** Uses AI and machine learning to categorize transaction descriptions.
