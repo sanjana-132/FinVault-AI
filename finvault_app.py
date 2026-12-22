@@ -13,6 +13,7 @@ except ImportError:
 
 from flask import (
     Flask,
+    Response,
     render_template_string,
     request,
     redirect,
@@ -823,7 +824,19 @@ HTML = """
 <meta name="viewport"
       content="width=device-width, initial-scale=1.0">
 
-<title>FinVault</title>
+<title>FinVault AI — Smart Personal Finance</title>
+<meta name="description" content="AI-powered personal finance and digital receipt vault by Sanjana Reddy. Track expenses, auto-categorise transactions with ML, and see spending insights.">
+<meta property="og:type" content="website">
+<meta property="og:title" content="FinVault AI — Smart Personal Finance">
+<meta property="og:description" content="AI-powered personal finance and digital receipt vault. Track expenses, auto-categorise transactions with ML, and see spending insights.">
+<meta property="og:url" content="https://finvault-ai-h564.onrender.com/">
+<meta property="og:image" content="https://finvault-ai-h564.onrender.com/preview.png">
+<meta property="og:image:width" content="1280">
+<meta property="og:image:height" content="640">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="FinVault AI — Smart Personal Finance">
+<meta name="twitter:description" content="AI-powered personal finance and digital receipt vault by Sanjana Reddy.">
+<meta name="twitter:image" content="https://finvault-ai-h564.onrender.com/preview.png">
 
 <style>
 
@@ -2538,6 +2551,76 @@ function confirmDeleteSelected() {
 </body>
 </html>
 """
+
+
+
+# ============================================================
+# SOCIAL PREVIEW IMAGE (LinkedIn / sharing thumbnail)
+# ============================================================
+
+_PREVIEW_CACHE = None
+
+
+@app.route("/preview.png")
+def preview_image():
+    """Lavender Mist banner as PNG, drawn with Pillow so link
+    previews (LinkedIn etc.) show a proper thumbnail."""
+    global _PREVIEW_CACHE
+    if _PREVIEW_CACHE is None:
+        import io
+        import random
+
+        from PIL import Image, ImageDraw, ImageFont
+
+        def font(size, bold=True):
+            names = [
+                "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf" if bold
+                else "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+                "/usr/share/fonts/truetype/liberation/LiberationSans-Bold.ttf" if bold
+                else "/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf",
+            ]
+            for name in names:
+                try:
+                    return ImageFont.truetype(name, size)
+                except OSError:
+                    continue
+            return ImageFont.load_default(size=size)
+
+        img = Image.new("RGB", (1280, 640), "#F6F2FF")
+        d = ImageDraw.Draw(img)
+        d.rounded_rectangle([18, 18, 1262, 622], radius=42, outline="#C9BFF2", width=4)
+
+        palette = ["#DCD2FF", "#A99BE0", "#6B5FA8", "#C9BFF2", "#8B7FD4", "#E9E2FF"]
+        rng = random.Random(132)
+        for row in range(7):
+            for col in range(7):
+                x, y = 930 + col * 44, 64 + row * 44
+                d.rounded_rectangle([x, y, x + 34, y + 34], radius=8,
+                                    fill=rng.choice(palette))
+
+        d.ellipse([84, 84, 196, 196], fill="#6B5FA8")
+        d.text((140, 140), "$", font=font(64), fill="#FFFFFF", anchor="mm")
+        d.text((84, 252), "sanjana-132 / FinVault-AI", font=font(30), fill="#6B5FA8")
+        d.text((80, 364), "FinVault AI", font=font(92), fill="#4A3F78", anchor="lm")
+        d.text((84, 428), "AI-powered personal finance", font=font(38, bold=False),
+               fill="#6B5FA8", anchor="lm")
+        d.text((84, 480), "& digital receipt vault", font=font(38, bold=False),
+               fill="#6B5FA8", anchor="lm")
+
+        x = 84
+        for label in ["Python", "Flask", "ML"]:
+            w = d.textlength(label, font=font(26)) + 48
+            d.rounded_rectangle([x, 536, x + w, 592], radius=28, fill="#E9E2FF",
+                                outline="#C9BFF2", width=2)
+            d.text((x + w / 2, 564), label, font=font(26), fill="#4A3F78", anchor="mm")
+            x += w + 20
+
+        buf = io.BytesIO()
+        img.save(buf, format="PNG")
+        _PREVIEW_CACHE = buf.getvalue()
+
+    return Response(_PREVIEW_CACHE, mimetype="image/png",
+                    headers={"Cache-Control": "public, max-age=86400"})
 
 
 # ============================================================
